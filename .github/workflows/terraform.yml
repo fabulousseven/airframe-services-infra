@@ -1,0 +1,80 @@
+# Terraform for envs/production.
+#   pull request:  fmt, validate, plan (read-only role); the plan is posted as a comment
+#   push to main:  apply (the apply role, only usable by jobs in the "production" environment - add required
+#                  reviewers there to approve each apply)
+#   manual:        plan, or apply when run on main
+# bootstrap/ is applied by hand from a laptop (it creates the roles this workflow uses).
+name: terraform
+
+on:
+  pull_request:
+    paths: ["envs/**", "modules/**", "backend.hcl", ".github/workflows/terraform.yml"]
+  push:
+    branches: [main]
+    paths: ["envs/**", "modules/**", "backend.hcl", ".github/workflows/terraform.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-production
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  WORKDIR: envs/production
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: terraform fmt -check -recursive
+      - run: terraform -chdir=$WORKDIR init -backend-config=../../backend.hcl
+      - run: terraform -chdir=$WORKDIR validate
+      - id: plan
+        run: |
+          set -o pipefail
+          terraform -chdir=$WORKDIR plan -lock=false -no-color -out=tfplan | tee plan.txt
+      - if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let plan = fs.readFileSync('plan.txt', 'utf8');
+            if (plan.length > 60000) plan = plan.slice(0, 60000) + '\n… (cut: see the job log)';
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number,
+              body: '### terraform plan (envs/production)\n```\n' + plan + '\n```' });
+
+  apply:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: terraform -chdir=$WORKDIR init -backend-config=../../backend.hcl
+      - run: terraform -chdir=$WORKDIR plan -out=tfplan
+      - run: terraform -chdir=$WORKDIR apply tfplan
