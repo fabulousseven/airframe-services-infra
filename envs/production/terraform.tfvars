@@ -9,7 +9,7 @@ media_host         = "media.tracktribe.co.uk"
 # Through Zscaler the load balancer sees Zscaler's shared egress address (147.161.x.x on 2026-12-28), not yours:
 # allowing that lets anyone on the same Zscaler node reach the console's sign-in page, and it changes.
 admin_allowed_cidrs = [
-  # "203.0.113.10/32", # home
+"147.161.224.247/32", # home
 ]
 
 task_cpu    = 1024

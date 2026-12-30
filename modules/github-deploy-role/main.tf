@@ -10,6 +10,15 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_repository_ids" {
+  description = "The repo's owner and repository IDs, for the immutable OIDC subject format (repo:<owner>@<owner id>/<repo>@<repo id>:...). Null: names only."
+  type = object({
+    owner_id      = number
+    repository_id = number
+  })
+  default = null
+}
+
 variable "github_environment" {
   type = string
 }
@@ -38,6 +47,13 @@ locals {
   oidc_host = "token.actions.githubusercontent.com"
   account   = data.aws_caller_identity.current.account_id
   region    = data.aws_region.current.region
+  owner     = split("/", var.github_repository)[0]
+  repo      = split("/", var.github_repository)[1]
+  # the OIDC subject in both formats: names only, and immutable (with the owner and repo IDs)
+  subjects = concat(
+    ["repo:${var.github_repository}:environment:${var.github_environment}"],
+    var.github_repository_ids == null ? [] : ["repo:${local.owner}@${var.github_repository_ids.owner_id}/${local.repo}@${var.github_repository_ids.repository_id}:environment:${var.github_environment}"],
+  )
 }
 
 data "aws_iam_policy_document" "trust" {
@@ -55,7 +71,7 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.github_environment}"]
+      values   = local.subjects
     }
   }
 }

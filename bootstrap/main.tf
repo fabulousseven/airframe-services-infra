@@ -5,6 +5,14 @@ locals {
   state_bucket  = "airframe-services-tfstate-${local.account_id}"
   oidc_host     = "token.actions.githubusercontent.com"
   oidc_provider = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${local.account_id}:oidc-provider/${local.oidc_host}"
+
+  # the OIDC subject's prefix in both formats: names only, and immutable (names with the owner and repo IDs)
+  infra_owner = split("/", var.infra_repository)[0]
+  infra_name  = split("/", var.infra_repository)[1]
+  infra_prefixes = [
+    "repo:${var.infra_repository}",
+    "repo:${local.infra_owner}@${var.infra_repository_ids.owner_id}/${local.infra_name}@${var.infra_repository_ids.repository_id}",
+  ]
 }
 
 # ---------------------------------------------------------------------------
@@ -105,7 +113,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringLike"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.infra_repository}:*"]
+      values   = [for p in local.infra_prefixes : "${p}:*"]
     }
   }
 }
@@ -125,7 +133,7 @@ data "aws_iam_policy_document" "apply_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.infra_repository}:environment:${var.apply_environment}"]
+      values   = [for p in local.infra_prefixes : "${p}:environment:${var.apply_environment}"]
     }
   }
 }

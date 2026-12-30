@@ -9,6 +9,18 @@ variable "app_repository" {
   default     = "fabulousseven/airframe-services"
 }
 
+variable "app_repository_ids" {
+  description = "The app repo's owner and repository IDs, for GitHub's immutable OIDC subject format (gh api repos/<owner>/<repo>/actions/oidc/customization/sub)."
+  type = object({
+    owner_id      = number
+    repository_id = number
+  })
+  default = {
+    owner_id      = 20842162
+    repository_id = 1506320617
+  }
+}
+
 variable "certificate_domain" {
   description = "The domain of the ACM certificate the HTTPS listener uses."
   type        = string

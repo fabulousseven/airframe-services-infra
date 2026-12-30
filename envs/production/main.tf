@@ -102,11 +102,12 @@ module "app" {
 module "deploy_role" {
   source = "../../modules/github-deploy-role"
 
-  name               = "airframe-services-deploy"
-  github_repository  = var.app_repository
-  github_environment = "production"
-  ecr_repository_arn = module.ecr.repository_arn
-  cluster_name       = module.app.cluster_name
-  service_name       = module.app.service_name
-  pass_role_arns     = [module.app.execution_role_arn, module.app.task_role_arn]
+  name                  = "airframe-services-deploy"
+  github_repository     = var.app_repository
+  github_repository_ids = var.app_repository_ids
+  github_environment    = "production"
+  ecr_repository_arn    = module.ecr.repository_arn
+  cluster_name          = module.app.cluster_name
+  service_name          = module.app.service_name
+  pass_role_arns        = [module.app.execution_role_arn, module.app.task_role_arn]
 }

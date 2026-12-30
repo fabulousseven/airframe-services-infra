@@ -4,6 +4,7 @@
 *.tfstate.*
 *.tfplan
 tfplan
+tfplan.*
 crash.log
 crash.*.log
 override.tf
@@ -15,4 +16,6 @@ override.tf.json
 *.pem
 *.key
 *.p12
+*.cer
 .DS_Store
+
